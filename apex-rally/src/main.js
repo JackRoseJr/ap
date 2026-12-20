@@ -8,6 +8,7 @@ import { SkyMesh } from 'three/addons/objects/SkyMesh.js';
 import { LOCATIONS, TIMES, CLASSES, CARS, QUALITY, WV_TARMAC } from './data.js';
 import { World } from './world.js';
 import { buildCar, STYLES } from './car.js';
+import { buildModelCar, loadModel, modelReady, isModelCar } from './models.js';
 import { SunMoon } from './sky.js';
 import { classModel, estimateTop, countParameters } from './realism.js';
 import { Vehicle } from './physics.js';
@@ -68,6 +69,8 @@ const flatView = () => VIEWS2D[S.v2 - CAMS.length] || VIEWS2D[0];
 const camNow = () => isDrawn() ? S.v2 : S.cam;            // which of the shared views is on
 // new defaults (v2): a rally car rather than the motorhome, co-driver voice off, Low graphics. Applied once to saved settings too.
 if ((S.defv || 0) < 2) { S.defv = 2; S.voice = false; S.quality = 'low'; if (CARS[S.car]?.cls === 'rv' || !CARS[S.car]) S.car = 0; store.set('settings', S); }
+// v3: the default stage is the road from the Kanawha River up Hillcrest Drive East in Charleston, WV. Applied once to saved settings too.
+if ((S.defv || 0) < 3) { const i = LOCATIONS.findIndex(l => l.id === 'chs'); if (i >= 0) { S.defv = 3; S.loc = i; S.county = 0; S.stage = 0; S.seed = null; S.countyBy = { ...(S.countyBy || {}), chs: 0 }; store.set('settings', S); } }
 const saveSettings = () => store.set('settings', S);
 // film looks (Lemo-Opuscar): off by default, chosen in Settings
 const Looks = window.OpuscarLooks || null;
@@ -106,6 +109,7 @@ renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap;
 $('view').appendChild(renderer.domElement);
 const scene = new THREE.Scene();
+const drone = window.RallyDrone ? window.RallyDrone.create(THREE) : null; // the TV drone that follows the car
 const camera = new THREE.PerspectiveCamera(62, innerWidth / innerHeight, 0.15, 16000);
 scene.fog = new THREE.FogExp2(0xbcd0e2, 0.0005);
 const flat = new Flat2D(); // the camera for 2D mode
@@ -245,7 +249,7 @@ let carDef, carCls, carMesh, veh, carIdx = 0, ghostMesh = null, ghostDefIdx = -1
 const headL = [new THREE.SpotLight(0xfff1dc, 0, 180, 0.42, 0.55, 1.5), new THREE.SpotLight(0xfff1dc, 0, 180, 0.42, 0.55, 1.5), new THREE.SpotLight(0xfff6ea, 0, 140, 0.95, 0.7, 1.5)];
 headL[0].castShadow = true; headL[0].shadow.mapSize.set(512, 512); headL[0].shadow.bias = -0.0008;
 function disposeObj(o) {
-  o.traverse(c => { if (c.geometry) c.geometry.dispose(); if (c.material) { const ms = Array.isArray(c.material) ? c.material : [c.material]; ms.forEach(m => { if (m.map) m.map.dispose(); m.dispose(); }); } });
+  o.traverse(c => { if (c.userData.keep) return; if (c.geometry) c.geometry.dispose(); if (c.material) { const ms = Array.isArray(c.material) ? c.material : [c.material]; ms.forEach(m => { if (m.map) m.map.dispose(); m.dispose(); }); } });
 }
 let lightsSet = null; // null: automatic
 let cutOn = false;
@@ -260,10 +264,20 @@ function updateHeadlights() {
   carMesh.pod.visible = on;
   carMesh.headMat.emissiveIntensity = on ? 3 : 0.25;
 }
-function spawnCar() {
+// cars built from a 3D model load their file first; anything chosen meanwhile wins
+let spawnTok = 0;
+async function spawnCar() {
+  const tok = ++spawnTok, def = CARS[S.car];
+  let fromModel = false;
+  if (isModelCar(def)) {
+    if (!modelReady(def)) { if (carMesh) showMsg(`<small>LOADING ${esc(def.name).toUpperCase()}</small>`, 1500); try { await loadModel(def); } catch (e) { console.warn('model', e); } }
+    if (tok !== spawnTok) return;
+    fromModel = modelReady(def);
+  }
   if (carMesh) { scene.remove(carMesh.root); disposeObj(carMesh.root); }
-  carDef = CARS[S.car]; carCls = CLASSES[carDef.cls];
-  carMesh = buildCar(carDef, { fwdBias: classModel(carCls.key).fwdBias });
+  carDef = def; carCls = CLASSES[carDef.cls];
+  const fwdBias = classModel(carCls.key).fwdBias;
+  carMesh = fromModel ? buildModelCar(carDef, { fwdBias }) : buildCar(carDef, { fwdBias });
   scene.add(carMesh.root);
   veh = new Vehicle(carDef, carCls, carMesh.dims);
   veh.pitchMul = carCls.pitch || 1;
@@ -406,7 +420,8 @@ const input = {
         if (gt < 0.04) gt = 0; if (gb < 0.04) gb = 0; // resting triggers on some pads report a little pressure
         if (btn(1)) hb = true;                                   // B: handbrake
         if (pressed(0)) shiftGear(1); if (pressed(2)) shiftGear(-1); // A / X: shift up / down
-        if (pressed(3)) onKey('KeyC');                           // Y: change view
+        if (pressed(3)) onKey('KeyC');                           // Y: change view; hold it to go back to the first view
+        if (btn(3)) { this.yT = (this.yT || 0) + dt; if (this.yT > 0.7 && !this.yDone) { this.yDone = true; firstView(); } } else { this.yT = 0; this.yDone = false; }
         this.camX = dz(p.axes[2] || 0); this.camY = dz(p.axes[3] || 0); // right stick: move the camera
         this.lookBack = btn(11);                                 // click right stick: look back
         if (pressed(5)) onKey('KeyL');                           // RB: headlights
@@ -585,6 +600,10 @@ const rig = {
         camera.lookAt(p.x, p.y, p.z); fov = spec.fov || 45;
         break;
       }
+      case 'drone':
+        if (drone) { fov = drone.view(camera, { x: p.x, y: p.y, z: p.z, yaw: yawCar }); break; }
+        follow(_v2.set(p.x - dx * 10, p.y + 6, p.z - dz * 10), 3); camera.lookAt(p.x, p.y, p.z); fov = 50;
+        break;
       case 'top':
         follow(_v2.set(p.x, p.y + spec.h, p.z), 6, 6);
         camera.up.set(dx, 0, dz); camera.lookAt(p.x + dx * 0.01, p.y, p.z + dz * 0.01); camera.up.set(0, 1, 0);
@@ -654,7 +673,9 @@ function startRace() {
   if (ghost) {
     if (ghostDefIdx !== ghost.car || !ghostMesh) {
       if (ghostMesh) { scene.remove(ghostMesh.root); disposeObj(ghostMesh.root); }
-      { const gd = CARS[ghost.car] || CARS[0]; ghostMesh = buildCar(gd, { ghost: true, fwdBias: classModel(gd.cls).fwdBias }); } ghostDefIdx = ghost.car; scene.add(ghostMesh.root);
+      { const gd = CARS[ghost.car] || CARS[0], gopt = { ghost: true, fwdBias: classModel(gd.cls).fwdBias }, ok = isModelCar(gd) && modelReady(gd);
+        ghostMesh = ok ? buildModelCar(gd, gopt) : buildCar(gd, gopt); ghostDefIdx = isModelCar(gd) && !ok ? -1 : ghost.car; if (isModelCar(gd) && !ok) loadModel(gd).catch(() => {}); }
+      scene.add(ghostMesh.root);
     }
     ghostMesh.root.visible = true;
   } else if (ghostMesh) ghostMesh.root.visible = false;
@@ -663,7 +684,7 @@ function startRace() {
   $('hDelta').textContent = ''; $('hNotes').innerHTML = ''; lastNotesKey = '';
   for (const u of $('hProg').querySelectorAll('u')) u.remove();
   for (const s of world.splits) { const u = document.createElement('u'); u.style.left = ((s - world.startS) / (world.finishS - world.startS) * 100) + '%'; $('hProg').appendChild(u); }
-  $('hHint').textContent = isTouch ? '' : 'Space handbrake · V camera · [ ] style · T 2D / 3D · R reset · Esc pause';
+  $('hHint').textContent = isTouch ? '' : 'Space handbrake · V camera · 0 first view · [ ] style · T 2D / 3D · R reset · Esc pause';
   rig.init = false; flat.reset(); state = 'countdown'; cdT = 3.6; lastBeep = 4; paused = false;
   if (world.notes[0]) setTimeout(() => state === 'countdown' && audio.say('Stage ' + stageName() + '. ' + world.notes[0].text), 300);
 }
@@ -751,6 +772,18 @@ function setCam(i) {
   renderCams();
 }
 function stepCam(d) { if (!paused) setCam((is2D() ? S.v2 : S.cam) + d); }
+// back to the first view (Chase) in one go: 0 or Home on the keyboard, hold Y on a controller, hold the CAM button
+function firstView() { setCam(0); camTurn.yaw = 0; camTurn.pitch = 0; }
+// the drone flies during a run and in replays, and is hidden in its own view and on the flat map
+function flyDrone(dt) {
+  if (!drone) return;
+  const on = !isFlat() && !!veh && ['race', 'countdown', 'finished', 'replay'].includes(state);
+  if (!on) { drone.group.visible = false; drone.reset(); return; }
+  if (drone.group.parent !== scene) drone.attach(scene);
+  const fw = _v1.set(0, 0, 1).applyQuaternion(veh.q);
+  drone.update(dt, { x: veh.pos.x, y: veh.pos.y, z: veh.pos.z, yaw: Math.atan2(fw.x, fw.z) }, (x, z) => world.height(x, z));
+  drone.group.visible = !(state !== 'replay' && CAMS[camNow()] && CAMS[camNow()].t === 'drone');
+}
 function stepLook(d) {
   if (!Looks || paused) return;
   const n = Looks.list.length + 1, i = (Looks.list.findIndex(l => l.id === Looks.id) + 1 + d + n) % n - 1, l = Looks.list[i]; // wraps round, with Off between the last and the first
@@ -858,9 +891,11 @@ function onKey(code) {
     return;
   }
   if (code === 'KeyC' || code === 'KeyV') stepCam(input.keys.has('ShiftLeft') || input.keys.has('ShiftRight') ? -1 : 1);
+  if ((code === 'Digit0' || code === 'Numpad0' || code === 'Home') && !paused) firstView();
   if (code === 'BracketRight') stepLook(1); if (code === 'BracketLeft') stepLook(-1);
   if (code === 'KeyR' && state === 'race' && !paused && !tyreT) resetCar(5);
-  if (code === 'KeyK' && carMesh && window.RallyParts) { cutOn = !cutOn; RallyParts.cutaway(carMesh.model, cutOn); showMsg(`<small>CUTAWAY ${cutOn ? 'ON' : 'OFF'}</small>`, 900); }
+  if (code === 'KeyK' && carMesh && carMesh.fromModel) showMsg('<small>NO CUTAWAY FOR THIS CAR</small>', 900);
+  else if (code === 'KeyK' && carMesh && window.RallyParts) { cutOn = !cutOn; RallyParts.cutaway(carMesh.model, cutOn); showMsg(`<small>CUTAWAY ${cutOn ? 'ON' : 'OFF'}</small>`, 900); }
   if (code === 'KeyE') shiftGear(1); if (code === 'KeyQ') shiftGear(-1);
   if (code === 'KeyL' && veh && !paused && state !== 'menu') { lightsSet = !(lightsSet ?? nightLevel > 0.5); updateHeadlights(); showMsg(`<small>HEADLIGHTS ${lightsSet ? 'ON' : 'OFF'}</small>`, 900); }
   if (code === 'KeyI' && !paused && state !== 'menu' && window.RallyExtras) RallyExtras.toggleWipers();
@@ -1050,7 +1085,7 @@ function tick(dt, draw) {
       for (const w of veh.wheels) { w.vl = pose.speed; w.len = veh.rest - 0.13; w.contact = true; }
       veh.vel.copy(tmpV.set(0, 0, pose.speed).applyQuaternion(pose.q));
       syncCar(dt, pose.steer); wheelFx(dt, true);
-      replayCamera(dt);
+      flyDrone(dt); replayCamera(dt);
     }
   } else if (!paused && state !== 'boot') {
     // inputs for this frame
@@ -1112,6 +1147,7 @@ function tick(dt, draw) {
       }
     } else if (state === 'finished') finT += dt;
 
+    flyDrone(dt);
     // camera
     if (state === 'menu') {
       rig.orbit += dt * 0.12;
@@ -1383,7 +1419,17 @@ $('rReplay').onclick = () => startReplay();
 $('rMenu').onclick = () => toMenu();
 $('replayExit').onclick = () => endReplay();
 $('hPause').onclick = () => setPaused(true);
-$('hCam').onclick = () => onKey('KeyC');
+{ let camHold = 0, camLong = false; const hc = $('hCam');
+  hc.addEventListener('pointerdown', () => { camLong = false; clearTimeout(camHold); camHold = setTimeout(() => { camLong = true; firstView(); }, 650); });
+  for (const ev of ['pointerup', 'pointerleave', 'pointercancel']) hc.addEventListener(ev, () => clearTimeout(camHold));
+  hc.onclick = () => { if (camLong) { camLong = false; return; } onKey('KeyC'); }; }
+// Settings > Reset: everything back as it was the first time the game opened (best times, ghosts and downloaded data stay)
+$('resetAll').onclick = () => {
+  if (!confirm('Reset every setting to its default? Your best times, ghosts and downloaded stages are kept.')) return;
+  try { for (const k of Object.keys(localStorage)) if (k.startsWith('apexrally.') && !/^apexrally\.(best\.|ghostKeys|offline)/.test(k)) localStorage.removeItem(k); } catch (e) {}
+  location.reload();
+};
+$('firstView').onclick = () => { firstView(); renderCams(); };
 document.addEventListener('visibilitychange', () => { if (document.hidden && (state === 'race' || state === 'countdown')) setPaused(true); });
 addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); texelU.value.set(1 / (innerWidth * pr), 1 / (innerHeight * pr)); });
 
@@ -1413,7 +1459,7 @@ async function start(data) {
   bootProg(0.06, 'Checking for WebGPU compute');
   world.gpu = await Promise.race([initGPU(), new Promise(r => setTimeout(() => r(null), 4000))]);
   bootProg(0.1, 'Building car');
-  spawnCar();
+  await spawnCar();
   renderer.setAnimationLoop(frame);
   bootProg(0.2, 'Generating stage');
   try { await document.fonts?.load('800 italic 40px "Barlow Condensed"'); } catch (e) {}
@@ -1427,6 +1473,6 @@ async function start(data) {
   $('boot').style.opacity = 0; setTimeout(() => $('boot').remove(), 500);
   window.__apex = { world, get veh() { return veh; }, get lights() { return lightsSet; }, get tyreT() { return tyreT; }, input, startRace, get state() { return state; }, renderer, camera, scene, get pipeline() { return pipeline; }, webgpu, setQ: k => { S.quality = k; },
     advance(sec, draw = true) { manual = true; const n = Math.round(sec * 60); for (let i = 0; i < n; i++) tick(1 / 60, false); if (draw) tick(1 / 60, true); },
-    resume() { manual = false; }, setCamForTest: i => setCam(i), pickCar: i => { S.car = i; spawnCar(); }, look: v => { testLook = v; }, get carMesh() { return carMesh; }, camName: i => CAMS[i].name, setMode, flat, sun, get race() { return race; }, initGPU };
+    resume() { manual = false; }, setCamForTest: i => setCam(i), pickCar: i => { S.car = i; return spawnCar(); }, look: v => { testLook = v; }, get carMesh() { return carMesh; }, camName: i => CAMS[i].name, setMode, flat, sun, get race() { return race; }, initGPU };
 }
 window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude?.hot?.data ?? {});
