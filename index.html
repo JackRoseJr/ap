@@ -3,9 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Apex Rally &amp; All Turf Rally</title>
-<meta name="description" content="Two browser rally games: Apex Rally, with generated stages and real roads from OpenStreetMap, and All Turf Rally, with 334 vehicles on 525 maps plus Wild &amp; Wonderful! real West Virginia roads.">
-<link rel="icon" href="all-turf-rally/icon.svg">
+<title>Apex Rally and four more rally games</title>
+<meta name="description" content="Five browser rally games: Apex Rally, StreetIllegalRally, TurfWarRally, OffCourseRally and Wild &amp; Wonderful!">
+<link rel="icon" href="turf-war-rally/icon.svg">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;600&display=swap" rel="stylesheet">
 <style>
@@ -22,7 +22,7 @@
   .art { height: 170px; position: relative; background: linear-gradient(160deg, var(--accent), #0d141c 85%); overflow: hidden; }
   .art svg { position: absolute; inset: 0; width: 100%; height: 100%; }
   .body { padding: 18px 20px 22px; display: flex; flex-direction: column; gap: 8px; flex: 1; }
-  h2 { font: 700 30px/1 'Barlow Condensed', sans-serif; text-transform: uppercase; margin: 0; letter-spacing: .03em; }
+  h2 { font: 700 28px/1.05 'Barlow Condensed', sans-serif; text-transform: uppercase; margin: 0; letter-spacing: .02em; overflow-wrap: anywhere; }
   .body p { margin: 0; color: var(--dim); }
   ul { margin: 4px 0 0; padding-left: 18px; color: var(--dim); font-size: 15px; }
   .go { margin-top: auto; padding-top: 12px; font: 700 18px 'Barlow Condensed', sans-serif; text-transform: uppercase; letter-spacing: .06em; color: var(--accent); }
@@ -32,8 +32,8 @@
 </head>
 <body>
 <header>
-  <h1>Apex Rally &amp; All Turf Rally</h1>
-  <p>Two rally games, each complete on its own. Pick one to play. Garages, saves and settings stay separate.</p>
+  <h1>Rally games</h1>
+  <p>Five rally games, each complete on its own. Pick one to play.</p>
 </header>
 <main>
   <a class="game" href="apex-rally/" style="--accent: var(--hot)">
@@ -41,17 +41,44 @@
     <div class="body">
       <h2>Apex Rally</h2>
       <p>A 3D rally game in the style of the modern championship games.</p>
-      <ul><li>Generated stages in ten rallies, endless seeded stages</li><li>Real roads from OpenStreetMap across the US and the world</li><li>81 cars in 17 categories, ghosts, replays, pace notes</li></ul>
+      <ul><li>Generated stages in ten rallies, endless seeded stages</li><li>Real roads from OpenStreetMap, state by state</li><li>135 vehicles in 26 categories, ghosts, replays, the TV drone</li></ul>
       <span class="go">Play Apex Rally →</span>
     </div>
   </a>
-  <a class="game" href="all-turf-rally/" style="--accent: var(--cool)">
+  <a class="game" href="street-illegal-rally/" style="--accent: #e0263f">
+    <div class="art"><svg viewBox="0 0 400 170" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><path d="M0 170 V110 h30 v-30 h25 v40 h30 v-60 h22 v50 h40 v-20 h30 v35 h45 v-55 h28 v45 h40 v-25 h35 v30 h75 V170Z" fill="#0d141c" opacity=".55"/><path d="M-10 160 L410 130" stroke="#e8e8e8" stroke-width="9" opacity=".7"/></svg></div>
+    <div class="body">
+      <h2>StreetIllegalRally</h2>
+      <p>Rally racing on streets, golf courses and fantasy maps.</p>
+      <ul><li>400 vehicles, from golf carts to tanks</li><li>145 maps in 25 places</li><li>Rivals, weapons and the TV drone</li></ul>
+      <span class="go">Play StreetIllegalRally →</span>
+    </div>
+  </a>
+  <a class="game" href="turf-war-rally/" style="--accent: #2f7fe0">
     <div class="art"><svg viewBox="0 0 400 170" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><path d="M0 120 L70 70 L120 100 L190 40 L260 95 L320 60 L400 105 V170 H0Z" fill="#0d141c" opacity=".55"/><path d="M0 150 C100 150 120 125 200 135 S320 160 400 140" stroke="#c9a06a" stroke-width="12" fill="none" stroke-linecap="round" opacity=".75"/></svg></div>
     <div class="body">
-      <h2>All Turf Rally</h2>
-      <p>Three rally games in one, plus Wild &amp; Wonderful!</p>
-      <ul><li>334 vehicles on 525 maps, three kinds of handling</li><li>Real West Virginia roads in all 55 counties</li><li>20 interstate runs</li></ul>
-      <span class="go">Play All Turf Rally →</span>
+      <h2>TurfWarRally</h2>
+      <p>A rally championship across the world and off-road.</p>
+      <ul><li>400 vehicles</li><li>190 maps in 20 countries</li><li>Championship, records and the TV drone</li></ul>
+      <span class="go">Play TurfWarRally →</span>
+    </div>
+  </a>
+  <a class="game" href="off-course-rally/" style="--accent: #16a34a">
+    <div class="art"><svg viewBox="0 0 400 170" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><path d="M0 115 C60 95 120 120 200 100 S330 85 400 100 V170 H0Z" fill="#0d141c" opacity=".55"/><path d="M-10 165 C80 140 200 170 260 130 S360 110 410 120" stroke="#b89a6a" stroke-width="11" fill="none" opacity=".75"/></svg></div>
+    <div class="body">
+      <h2>OffCourseRally</h2>
+      <p>Off-road rallying on moors, forests and fantasy land.</p>
+      <ul><li>400 vehicles</li><li>190 maps in 15 countries</li><li>Garage, parts and the TV drone</li></ul>
+      <span class="go">Play OffCourseRally →</span>
+    </div>
+  </a>
+  <a class="game" href="wild-and-wonderful/" style="--accent: #d97706">
+    <div class="art"><svg viewBox="0 0 400 170" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><path d="M0 120 C40 60 80 110 120 70 S200 100 240 55 S330 95 400 60 V170 H0Z" fill="#0d141c" opacity=".55"/><path d="M-10 160 C60 120 120 160 180 120 S300 140 410 100" stroke="#e6d3a0" stroke-width="9" fill="none" opacity=".8"/></svg></div>
+    <div class="body">
+      <h2>Wild &amp; Wonderful!</h2>
+      <p>Real West Virginia roads from OpenStreetMap.</p>
+      <ul><li>Roads in all 55 counties</li><li>20 interstate runs</li><li>Real hills when online, and the TV drone</li></ul>
+      <span class="go">Play Wild &amp; Wonderful! →</span>
     </div>
   </a>
 </main>
